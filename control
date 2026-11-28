@@ -1,0 +1,9 @@
+Package: com.local.danmakualpha
+Name: DanmakuAlpha
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Add an adjustable danmaku-opacity control to iBox player.
+Maintainer: local
+Author: local
+Section: Tweaks
+Depends: mobilesubstrate
