@@ -29,14 +29,33 @@
 - 拖动即时生效，退出 App 再进仍然保留
 - 不在播放页时不显示按钮（检测不到 canvas 就不显示）
 
-## 构建（GitHub Actions）
+## 构建
 
-1. 新建一个仓库，把**本文件夹的全部内容**放到仓库根目录（`Makefile`、`control`、
-   `Tweak.x`、`.github/` 都要在根）。
-2. push 到 `main` 分支，或手动 `Actions → build-danmaku-alpha → Run workflow`。
-3. 跑完在 `Artifacts` 下载 **`DanmakuAlpha-dylib`**，里面有 `DanmakuAlpha.dylib`。
+### 主力路线：`build-linux.yml`（ubuntu，秒出）
 
-> 首次构建约 2~4 分钟。`macos-14` runner 自带 Xcode，Theos 现场 clone。
+本仓库实测：**macOS runner 在这台账号上拿不到**（GitHub 返回
+`The configuration 'macos-14-arm64-us-default' is not supported`，macos-13 /
+macos-15-intel 也一样），所以主力改成 ubuntu 交叉编译：
+
+- `apt install clang lld`（clang 21 + ld64.lld）
+- 从 `theos/sdks` 稀疏拉一份 `iPhoneOS16.5.sdk`
+- `clang -target arm64-apple-ios15.0 ... -fuse-ld=lld -x objective-c`
+
+编译约 40 秒。关键坑：`.x` 后缀 clang 不认，必须 `-x objective-c`，
+否则它会把 `Tweak.x` 当目标文件丢给链接器（报 `unhandled file type`）。
+
+### 备用：`build-danmaku-alpha`（macOS + Theos）
+
+`workflow_dispatch` 手动触发。换到能拿到 macOS runner 的账号时可用：
+
+1. push 到 `main`，或 `Actions → build-danmaku-alpha → Run workflow`
+2. Artifacts 下载 `DanmakuAlpha-dylib`
+
+> 拿到 dylib 后如果不想用 eSign 的注入功能，也可以本地手工注入：
+> 解压 ipa → dylib 拷进 `Payload/Player.app/` → 在 `Player` 的 load commands
+> 里插一条 `LC_LOAD_DYLIB @executable_path/DanmakuAlpha.dylib` → 重打包。
+> 注意 `32 + sizeofcmds` 到第一个 section（本包是 `0x8000`）之间有 14824 字节
+> 全零 padding，插一条 64 字节的 LC 不会移动任何数据。
 
 ## 注入 + 签名（eSign）
 
