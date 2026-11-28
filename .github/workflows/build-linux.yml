@@ -1,0 +1,62 @@
+name: build-linux
+
+# 用 ubuntu 上的 clang 直接交叉编译 arm64 iOS dylib。
+# 不需要 Xcode、不需要 Theos、不需要 macOS runner。
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'Tweak.x'
+      - '.github/workflows/build-linux.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang + lld
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld
+          clang --version | head -1
+          ls -l /usr/bin/ld64.lld /usr/bin/ld.lld 2>/dev/null || true
+
+      - name: Fetch iOS SDK (theos/sdks)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          cd /tmp/sdks
+          git sparse-checkout set iPhoneOS16.5.sdk || git sparse-checkout set iPhoneOS15.6.sdk
+          ls -d /tmp/sdks/*.sdk
+
+      - name: Compile dylib
+        run: |
+          set -x
+          SDK=$(ls -d /tmp/sdks/iPhoneOS*.sdk | sort -V | tail -1)
+          echo "SDK=$SDK"
+          clang -target arm64-apple-ios15.0 \
+                -isysroot "$SDK" \
+                -fobjc-arc -fmodules -O2 -dynamiclib \
+                -fuse-ld=lld \
+                -Wl,-undefined,dynamic_lookup \
+                -Wl,-install_name,@executable_path/DanmakuAlpha.dylib \
+                -framework UIKit -framework Foundation -framework QuartzCore \
+                -o DanmakuAlpha.dylib Tweak.x
+          file DanmakuAlpha.dylib || true
+          ls -l DanmakuAlpha.dylib
+          python3 - <<'PY'
+          import struct
+          d = open('DanmakuAlpha.dylib','rb').read()
+          magic = struct.unpack('<I', d[:4])[0]
+          print('magic: 0x%08x (0xfeedfacf = arm64 Mach-O)' % magic)
+          print('size : %d bytes' % len(d))
+          PY
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: DanmakuAlpha-dylib
+          path: DanmakuAlpha.dylib
+          if-no-files-found: error

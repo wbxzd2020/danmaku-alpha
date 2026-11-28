@@ -1,13 +1,14 @@
 name: build-danmaku-alpha
 
+# macOS 路线：本账号目前拿不到 macOS runner（判定为 arm64 配置不支持），
+# 保留作为备用，只能手动触发。日常构建看 build-linux.yml。
+
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,7 +19,6 @@ jobs:
           export THEOS="$HOME/theos"
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
-          "$THEOS/bin/dm.pl" --version || true
 
       - name: Build tweak
         run: |

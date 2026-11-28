@@ -347,7 +347,9 @@ static const CGFloat kPanelHeight = 174.0f;
 
 @end
 
-%ctor {
+// 不用 Logos 的 %ctor，改成普通 C constructor：
+// 这样同一份源码既能用 Theos 编，也能用裸 clang（Linux/交叉编译）编。
+__attribute__((constructor)) static void DMKInit(void) {
     @autoreleasepool {
         [[DMKController shared] start];
     }
