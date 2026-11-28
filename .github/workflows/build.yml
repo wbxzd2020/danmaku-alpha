@@ -1,0 +1,39 @@
+name: build-danmaku-alpha
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          brew install ldid xz
+          export THEOS="$HOME/theos"
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          "$THEOS/bin/dm.pl" --version || true
+
+      - name: Build tweak
+        run: |
+          make clean || true
+          make package FINALPACKAGE=1
+
+      - name: Collect dylib
+        run: |
+          mkdir -p out
+          find . -name "DanmakuAlpha.dylib" -not -path "*/out/*" -exec cp -v {} out/ \;
+          ls -la out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DanmakuAlpha-dylib
+          path: out/
+          if-no-files-found: error
