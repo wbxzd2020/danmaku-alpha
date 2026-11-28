@@ -36,14 +36,16 @@ jobs:
           set -x
           SDK=$(ls -d /tmp/sdks/iPhoneOS*.sdk | sort -V | tail -1)
           echo "SDK=$SDK"
+          # 注意：-.x 后缀 clang 不认，必须显式 -x objective-c，
+          # 否则它会把 Tweak.x 当成目标文件丢给链接器。
           clang -target arm64-apple-ios15.0 \
                 -isysroot "$SDK" \
-                -fobjc-arc -fmodules -O2 -dynamiclib \
+                -fobjc-arc -O2 -dynamiclib \
                 -fuse-ld=lld \
                 -Wl,-undefined,dynamic_lookup \
                 -Wl,-install_name,@executable_path/DanmakuAlpha.dylib \
                 -framework UIKit -framework Foundation -framework QuartzCore \
-                -o DanmakuAlpha.dylib Tweak.x
+                -x objective-c -o DanmakuAlpha.dylib Tweak.x
           file DanmakuAlpha.dylib || true
           ls -l DanmakuAlpha.dylib
           python3 - <<'PY'
